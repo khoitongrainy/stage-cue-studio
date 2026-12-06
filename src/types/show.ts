@@ -30,10 +30,22 @@ export const ALL_NOTE_KEYS: NoteKey[] = [
 export type PadVoicing = 'neutral' | 'major' | 'minor';
 
 export type PadPreset =
+  | 'studio-warm'
+  | 'studio-shimmer'
+  | 'studio-strings'
+  | 'studio-piano'
   | 'warm-analog'
   | 'shimmer'
   | 'dark-strings'
-  | 'cathedral-organ';
+  | 'cathedral-organ'
+  | (string & {});
+
+export interface CustomPadPack {
+  id: string;
+  name: string;
+  /** Map of NoteKey -> audioFileId in IndexedDB (at least 1 key; missing keys pitch-shift from nearest anchor) */
+  keyFiles: Partial<Record<NoteKey, string>>;
+}
 
 export type CueType = 'song' | 'sfx' | 'ambient' | 'note';
 
@@ -119,6 +131,7 @@ export interface Show {
   scenes: Scene[];
   cues: Cue[];
   quickPads: QuickPad[];
+  customPadPacks?: CustomPadPack[];
   ambientConfig: AmbientConfig;
   mixerConfig: MixerConfig;
 }

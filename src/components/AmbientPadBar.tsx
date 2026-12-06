@@ -1,8 +1,17 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Sparkles, VolumeX } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  DownloadCloud,
+  Plus,
+  Sparkles,
+  VolumeX,
+} from 'lucide-react';
+import { isStudioOrCustomPreset } from '../audio/AmbientPadEngine';
 import {
   ALL_NOTE_KEYS,
   AmbientConfig,
+  CustomPadPack,
   NoteKey,
   PadPreset,
   PadVoicing,
@@ -10,17 +19,28 @@ import {
 
 interface AmbientPadBarProps {
   config: AmbientConfig;
+  customPadPacks: CustomPadPack[];
   isCollapsed: boolean;
+  prefetchProgress: string | null;
   onToggleCollapse: () => void;
   onChange: (next: AmbientConfig) => void;
   onStopPad: () => void;
+  onOpenCustomPadModal: () => void;
+  onPrefetchOffline: () => void;
 }
 
-const PRESETS: { id: PadPreset; label: string }[] = [
-  { id: 'warm-analog', label: 'Warm Analog' },
-  { id: 'shimmer', label: 'Shimmer' },
-  { id: 'dark-strings', label: 'Dark Strings' },
-  { id: 'cathedral-organ', label: 'Cathedral Organ' },
+const STUDIO_PRESETS: { id: PadPreset; label: string }[] = [
+  { id: 'studio-warm', label: 'Studio Warm Pad (12 tông)' },
+  { id: 'studio-shimmer', label: 'Studio Shimmer Pad' },
+  { id: 'studio-strings', label: 'Studio Strings Pad' },
+  { id: 'studio-piano', label: 'Studio Piano Pad' },
+];
+
+const SYNTH_PRESETS: { id: PadPreset; label: string }[] = [
+  { id: 'warm-analog', label: 'Warm Analog (Synth)' },
+  { id: 'shimmer', label: 'Shimmer (Synth)' },
+  { id: 'dark-strings', label: 'Dark Strings (Synth)' },
+  { id: 'cathedral-organ', label: 'Cathedral Organ (Synth)' },
 ];
 
 const VOICINGS: { id: PadVoicing; label: string }[] = [
@@ -31,11 +51,17 @@ const VOICINGS: { id: PadVoicing; label: string }[] = [
 
 export const AmbientPadBar: React.FC<AmbientPadBarProps> = ({
   config,
+  customPadPacks,
   isCollapsed,
+  prefetchProgress,
   onToggleCollapse,
   onChange,
   onStopPad,
+  onOpenCustomPadModal,
+  onPrefetchOffline,
 }) => {
+  const isRealSample = isStudioOrCustomPreset(config.preset);
+
   const handleKeyClick = (key: NoteKey) => {
     const nextKey = config.activeKey === key ? null : key;
     onChange({ ...config, activeKey: nextKey });
@@ -111,7 +137,9 @@ export const AmbientPadBar: React.FC<AmbientPadBarProps> = ({
               </div>
               <div className="text-[11px] text-slate-400">
                 {config.activeKey
-                  ? `Đang giữ tông ${config.activeKey} (${config.voicing})`
+                  ? isRealSample
+                    ? `Đang giữ tông ${config.activeKey} (Open 5th)`
+                    : `Đang giữ tông ${config.activeKey} (${config.voicing})`
                   : 'Chọn tông C – B để lót nền'}
               </div>
             </div>
@@ -126,33 +154,77 @@ export const AmbientPadBar: React.FC<AmbientPadBarProps> = ({
             className="rounded-md border border-slate-700 bg-[#171F2E] px-2 py-1 text-xs font-medium text-slate-200 outline-none focus:border-violet-500"
             title="Chất âm Ambient Pad"
           >
-            {PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
+            <optgroup label="Studio Pads (Âm thanh thật)">
+              {STUDIO_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </optgroup>
+            {customPadPacks.length > 0 && (
+              <optgroup label="Pad Của Bạn">
+                {customPadPacks.map((pack) => (
+                  <option key={pack.id} value={`custom:${pack.id}`}>
+                    {pack.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Synth Nhẹ">
+              {SYNTH_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
 
-          {/* Voicing */}
-          <div className="flex overflow-hidden rounded-md border border-slate-700 bg-[#171F2E]">
-            {VOICINGS.map((v) => {
-              const active = config.voicing === v.id;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => onChange({ ...config, voicing: v.id })}
-                  className={`px-2 py-1 text-[11px] font-semibold transition ${
-                    active
-                      ? 'bg-violet-600 text-white'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
-                >
-                  {v.label}
-                </button>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={onOpenCustomPadModal}
+            title="Nạp thêm file MP3/WAV Ambient Pad riêng"
+            className="flex items-center gap-1 rounded-md border border-violet-500/40 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-200 transition hover:bg-violet-500/25"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Nạp Pad</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onPrefetchOffline}
+            title="Tải sẵn toàn bộ 24 file Studio Pad về bộ nhớ iPad để diễn offline"
+            className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+          >
+            <DownloadCloud className="h-3 w-3" />
+            <span>{prefetchProgress ?? 'Tải Offline'}</span>
+          </button>
+
+          {/* Voicing (Synth) or Open 5th indicator (Real Studio/Custom audio) */}
+          {isRealSample ? (
+            <span className="rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[11px] font-medium text-violet-300">
+              Open 5th (Hợp Trưởng &amp; Thứ)
+            </span>
+          ) : (
+            <div className="flex overflow-hidden rounded-md border border-slate-700 bg-[#171F2E]">
+              {VOICINGS.map((v) => {
+                const active = config.voicing === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => onChange({ ...config, voicing: v.id })}
+                    className={`px-2 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-violet-600 text-white'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Octave */}
           <div className="flex items-center gap-1 rounded-md border border-slate-700 bg-[#171F2E] px-1.5 py-0.5 text-[11px]">

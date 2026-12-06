@@ -57,6 +57,11 @@ export async function buildShowBundleBlob(
   for (const pad of show.quickPads) {
     if (pad.audioFileId) referencedIds.add(pad.audioFileId);
   }
+  for (const pack of show.customPadPacks ?? []) {
+    for (const fileId of Object.values(pack.keyFiles)) {
+      if (fileId) referencedIds.add(fileId);
+    }
+  }
 
   const audioMeta: Record<string, AudioFileMeta> = {};
   const audioFolder = zip.folder('audio');
@@ -260,6 +265,19 @@ export async function importShowBundle(file: File): Promise<Show> {
     audioFileId: pad.audioFileId ? (idMap.get(pad.audioFileId) ?? pad.audioFileId) : undefined,
   }));
 
+  const remappedCustomPadPacks = (importedShow.customPadPacks ?? []).map(
+    (pack) => {
+      const nextKeyFiles: typeof pack.keyFiles = {};
+      for (const [key, oldId] of Object.entries(pack.keyFiles)) {
+        if (oldId) {
+          nextKeyFiles[key as keyof typeof pack.keyFiles] =
+            idMap.get(oldId) ?? oldId;
+        }
+      }
+      return { ...pack, keyFiles: nextKeyFiles };
+    },
+  );
+
   const fallbackName = file.name.replace(/\.stagecue\.zip$/i, '').replace(/\.zip$/i, '');
 
   const finalShow: Show = {
@@ -270,6 +288,7 @@ export async function importShowBundle(file: File): Promise<Show> {
     scenes: remappedScenes,
     cues: remappedCues,
     quickPads: remappedPads,
+    customPadPacks: remappedCustomPadPacks,
   };
 
   await saveShow(finalShow);

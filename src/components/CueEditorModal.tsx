@@ -5,6 +5,7 @@ import {
   ALL_NOTE_KEYS,
   Cue,
   CueType,
+  CustomPadPack,
   NoteKey,
   OverlapMode,
   PadPreset,
@@ -15,6 +16,7 @@ import {
 interface CueEditorModalProps {
   cue: Cue;
   scenes: Scene[];
+  customPadPacks?: CustomPadPack[];
   isNew: boolean;
   onSave: (cue: Cue, newAudioFile?: File) => void;
   onClose: () => void;
@@ -23,6 +25,7 @@ interface CueEditorModalProps {
 export const CueEditorModal: React.FC<CueEditorModalProps> = ({
   cue,
   scenes,
+  customPadPacks = [],
   isNew,
   onSave,
   onClose,
@@ -271,7 +274,7 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                         Chất âm
                       </span>
                       <select
-                        value={draft.ambientPreset ?? 'warm-analog'}
+                        value={draft.ambientPreset ?? 'studio-warm'}
                         onChange={(e) =>
                           setDraft({
                             ...draft,
@@ -280,10 +283,27 @@ export const CueEditorModal: React.FC<CueEditorModalProps> = ({
                         }
                         className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
                       >
-                        <option value="warm-analog">Warm Analog</option>
-                        <option value="shimmer">Shimmer</option>
-                        <option value="dark-strings">Dark Strings</option>
-                        <option value="cathedral-organ">Cathedral Organ</option>
+                        <optgroup label="Studio Pads (Âm thanh thật)">
+                          <option value="studio-warm">Studio Warm Pad</option>
+                          <option value="studio-shimmer">Studio Shimmer Pad</option>
+                          <option value="studio-strings">Studio Strings Pad</option>
+                          <option value="studio-piano">Studio Piano Pad</option>
+                        </optgroup>
+                        {customPadPacks.length > 0 && (
+                          <optgroup label="Pad Của Bạn">
+                            {customPadPacks.map((pack) => (
+                              <option key={pack.id} value={`custom:${pack.id}`}>
+                                {pack.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label="Synth Nhẹ">
+                          <option value="warm-analog">Warm Analog</option>
+                          <option value="shimmer">Shimmer</option>
+                          <option value="dark-strings">Dark Strings</option>
+                          <option value="cathedral-organ">Cathedral Organ</option>
+                        </optgroup>
                       </select>
                     </label>
                   </>

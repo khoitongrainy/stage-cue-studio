@@ -3,6 +3,7 @@ import { audioEngine } from './audio/AudioEngine';
 import { AmbientPadBar } from './components/AmbientPadBar';
 import { CueEditorModal } from './components/CueEditorModal';
 import { CueListPanel } from './components/CueListPanel';
+import { CustomPadModal } from './components/CustomPadModal';
 import { HeaderBar } from './components/HeaderBar';
 import { InstallIpadModal } from './components/InstallIpadModal';
 import { MixerPanel } from './components/MixerPanel';
@@ -22,7 +23,9 @@ import {
   ActivePlayback,
   AmbientConfig,
   Cue,
+  CustomPadPack,
   MixerConfig,
+  NoteKey,
   QuickPad,
   Show,
   VuLevels,
@@ -95,6 +98,8 @@ export function App() {
   const [showNewModal, setShowNewModal] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showInstallIpad, setShowInstallIpad] = useState(false);
+  const [showCustomPadModal, setShowCustomPadModal] = useState(false);
+  const [prefetchProgress, setPrefetchProgress] = useState<string | null>(null);
   const [wakeLockDesired, setWakeLockDesired] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -204,23 +209,61 @@ export function App() {
         const stored = await getAllShows();
         if (!mounted) return;
         if (stored.length > 0) {
+          const SYNTH_TO_STUDIO: Record<string, string> = {
+            'warm-analog': 'studio-warm',
+            shimmer: 'studio-shimmer',
+            'dark-strings': 'studio-strings',
+            'cathedral-organ': 'studio-piano',
+          };
+          const alreadyMigrated =
+            localStorage.getItem('stagecue-studio-pads-migrated-v1') === '1';
+
           const cleaned = await Promise.all(
             stored.map(async (s) => {
               const hasOpeningBell =
                 s.cues.some((c) => c.builtInSfxId === 'theater-chime') ||
                 s.quickPads.some((p) => p.builtInSfxId === 'theater-chime');
-              if (!hasOpeningBell) return s;
+              const needsStudioUpgrade =
+                !alreadyMigrated &&
+                (s.ambientConfig.preset in SYNTH_TO_STUDIO ||
+                  s.cues.some(
+                    (c) =>
+                      c.ambientPreset && c.ambientPreset in SYNTH_TO_STUDIO,
+                  ));
+
+              if (!hasOpeningBell && !needsStudioUpgrade) return s;
+
               const nextShow: Show = {
                 ...s,
-                cues: s.cues.filter((c) => c.builtInSfxId !== 'theater-chime'),
+                cues: s.cues
+                  .filter((c) => c.builtInSfxId !== 'theater-chime')
+                  .map((c) =>
+                    needsStudioUpgrade &&
+                    c.ambientPreset &&
+                    c.ambientPreset in SYNTH_TO_STUDIO
+                      ? { ...c, ambientPreset: SYNTH_TO_STUDIO[c.ambientPreset] }
+                      : c,
+                  ),
                 quickPads: s.quickPads.filter(
                   (p) => p.builtInSfxId !== 'theater-chime',
                 ),
+                ambientConfig:
+                  needsStudioUpgrade &&
+                  s.ambientConfig.preset in SYNTH_TO_STUDIO
+                    ? {
+                        ...s.ambientConfig,
+                        preset: SYNTH_TO_STUDIO[s.ambientConfig.preset],
+                        brightness: Math.max(0.7, s.ambientConfig.brightness),
+                      }
+                    : s.ambientConfig,
               };
               await saveShow(nextShow);
               return nextShow;
             }),
           );
+          if (!alreadyMigrated) {
+            localStorage.setItem('stagecue-studio-pads-migrated-v1', '1');
+          }
           if (!mounted) return;
           setShows(cleaned);
           setActiveShowId(cleaned[0].id);
@@ -249,9 +292,10 @@ export function App() {
 
   const activeShow = shows.find((s) => s.id === activeShowId) ?? shows[0] ?? null;
 
-  // Keep AudioEngine synced with activeShow's mixer & ambient config
+  // Keep AudioEngine synced with activeShow's mixer, custom pads & ambient config
   useEffect(() => {
     if (!activeShow) return;
+    audioEngine.setCustomPadPacks(activeShow.customPadPacks ?? []);
     audioEngine.applyMixer(activeShow.mixerConfig);
     audioEngine.applyAmbient(activeShow.ambientConfig);
   }, [activeShow]);
@@ -512,13 +556,21 @@ export function App() {
         return;
       }
 
-      if (editingCue || editingPad || showShortcuts || showNewModal || showInstallIpad) {
+      if (
+        editingCue ||
+        editingPad ||
+        showShortcuts ||
+        showNewModal ||
+        showInstallIpad ||
+        showCustomPadModal
+      ) {
         if (e.key === 'Escape') {
           setEditingCue(null);
           setEditingPad(null);
           setShowShortcuts(false);
           setShowNewModal(false);
           setShowInstallIpad(false);
+          setShowCustomPadModal(false);
         }
         return;
       }
@@ -579,6 +631,7 @@ export function App() {
     handlePrevStandby,
     handleSaveShowFile,
     handleTriggerPad,
+    showCustomPadModal,
     showInstallIpad,
     showNewModal,
     showShortcuts,
@@ -1039,7 +1092,9 @@ export function App() {
       {/* Bottom Persistent 12-Key Ambient Pad Bar */}
       <AmbientPadBar
         config={activeShow.ambientConfig}
+        customPadPacks={activeShow.customPadPacks ?? []}
         isCollapsed={layout.collapsedAmbient}
+        prefetchProgress={prefetchProgress}
         onToggleCollapse={() =>
           setLayout((prev) => ({
             ...prev,
@@ -1048,6 +1103,18 @@ export function App() {
         }
         onChange={handleAmbientChange}
         onStopPad={handleStopAmbientPad}
+        onOpenCustomPadModal={() => setShowCustomPadModal(true)}
+        onPrefetchOffline={async () => {
+          if (prefetchProgress) return;
+          notify('Đang tải 24 file Studio Pad về bộ nhớ offline...');
+          const totalCount = await audioEngine.prefetchStudioPads(
+            (loaded, total) => {
+              setPrefetchProgress(`${loaded}/${total}`);
+            },
+          );
+          setPrefetchProgress(null);
+          notify(`Đã tải xong ${totalCount} file Studio Pad để chạy offline!`);
+        }}
       />
 
       {/* Modals */}
@@ -1055,6 +1122,7 @@ export function App() {
         <CueEditorModal
           cue={editingCue.cue}
           scenes={activeShow.scenes}
+          customPadPacks={activeShow.customPadPacks ?? []}
           isNew={editingCue.isNew}
           onClose={() => setEditingCue(null)}
           onSave={async (savedCue, newFile) => {
@@ -1142,6 +1210,54 @@ export function App() {
 
       {showInstallIpad && (
         <InstallIpadModal onClose={() => setShowInstallIpad(false)} />
+      )}
+
+      {showCustomPadModal && (
+        <CustomPadModal
+          customPacks={activeShow.customPadPacks ?? []}
+          onClose={() => setShowCustomPadModal(false)}
+          onCreatePack={async (name, fileMap) => {
+            const keyFiles: Partial<Record<NoteKey, string>> = {};
+            for (const [k, file] of Object.entries(fileMap)) {
+              if (!file) continue;
+              const { id } = await persistAudioBlob(file);
+              keyFiles[k as NoteKey] = id;
+            }
+            const newPack: CustomPadPack = {
+              id: uid('padpack'),
+              name,
+              keyFiles,
+            };
+            const nextPacks = [...(activeShow.customPadPacks ?? []), newPack];
+            audioEngine.setCustomPadPacks(nextPacks);
+            const nextAmb: AmbientConfig = {
+              ...activeShow.ambientConfig,
+              preset: `custom:${newPack.id}`,
+            };
+            updateActiveShow((s) => ({
+              ...s,
+              customPadPacks: nextPacks,
+              ambientConfig: nextAmb,
+            }));
+            notify(`Đã nạp bộ Ambient Pad "${name}"`);
+          }}
+          onDeletePack={(packId) => {
+            const remaining = (activeShow.customPadPacks ?? []).filter(
+              (p) => p.id !== packId,
+            );
+            audioEngine.setCustomPadPacks(remaining);
+            const isUsingDeleted =
+              activeShow.ambientConfig.preset === `custom:${packId}`;
+            updateActiveShow((s) => ({
+              ...s,
+              customPadPacks: remaining,
+              ambientConfig: isUsingDeleted
+                ? { ...s.ambientConfig, preset: 'studio-warm', activeKey: null }
+                : s.ambientConfig,
+            }));
+            notify('Đã xóa bộ Ambient Pad riêng');
+          }}
+        />
       )}
 
       {/* Toast Notification */}

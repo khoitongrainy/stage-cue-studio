@@ -3,11 +3,12 @@ import {
   ActivePlayback,
   AmbientConfig,
   Cue,
+  CustomPadPack,
   MixerConfig,
   QuickPad,
   VuLevels,
 } from '../types/show';
-import { AmbientPadEngine } from './AmbientPadEngine';
+import { AmbientPadEngine, getAllStudioPadUrls } from './AmbientPadEngine';
 import { getBuiltInSfx, SfxHandle } from './BuiltInSfx';
 
 interface ActiveInstance {
@@ -35,6 +36,7 @@ class StageAudioEngine {
   private masterAnalyser!: AnalyserNode;
 
   private padEngine: AmbientPadEngine | null = null;
+  private customPadPacks: CustomPadPack[] = [];
   private bufferCache = new Map<string, AudioBuffer>();
   private instances = new Map<string, ActiveInstance>();
 
@@ -107,6 +109,7 @@ class StageAudioEngine {
     this.masterAnalyser.connect(ctx.destination);
 
     this.padEngine = new AmbientPadEngine(ctx, this.padsBus, this.ambientConfig);
+    this.padEngine.setCustomPadPacks(this.customPadPacks);
     this.applyMixer(this.mixerConfig);
 
     return ctx;
@@ -164,6 +167,32 @@ class StageAudioEngine {
       0.02,
     );
     this.updateDucking();
+  }
+
+  public setCustomPadPacks(packs: CustomPadPack[]): void {
+    this.customPadPacks = packs;
+    this.padEngine?.setCustomPadPacks(packs);
+  }
+
+  public async prefetchStudioPads(
+    onProgress?: (loaded: number, total: number) => void,
+  ): Promise<number> {
+    const urls = getAllStudioPadUrls();
+    let loaded = 0;
+    onProgress?.(0, urls.length);
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          await res.arrayBuffer();
+        }
+      } catch {
+        // ignore individual network error
+      }
+      loaded += 1;
+      onProgress?.(loaded, urls.length);
+    }
+    return loaded;
   }
 
   public applyAmbient(config: AmbientConfig): void {

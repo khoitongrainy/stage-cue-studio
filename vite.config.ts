@@ -51,6 +51,20 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+          globIgnores: ['**/pads/**'],
+          runtimeCaching: [
+            {
+              urlPattern: /\/pads\/.*\.mp3$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'stagecue-studio-pads-v1',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+              },
+            },
+          ],
         },
       }),
     ],
