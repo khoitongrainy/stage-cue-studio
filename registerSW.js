@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/stage-cue-studio/sw.js', { scope: '/stage-cue-studio/' })})}
