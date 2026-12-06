@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -34,8 +34,10 @@ interface CueListPanelProps {
   onEditCue: (cue: Cue) => void;
   onDeleteCue: (cueId: string) => void;
   onMoveCue: (dragCueId: string, targetCueId: string) => void;
+  onMoveCueToScene: (dragCueId: string, sceneId: string) => void;
   onMoveCueStep: (cueId: string, direction: -1 | 1) => void;
   onAddScene: () => void;
+  onMoveSceneStep: (sceneId: string, direction: -1 | 1) => void;
   onRenameScene: (sceneId: string, name: string) => void;
   onToggleScene: (sceneId: string) => void;
   onDeleteScene: (sceneId: string) => void;
@@ -94,8 +96,10 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   onEditCue,
   onDeleteCue,
   onMoveCue,
+  onMoveCueToScene,
   onMoveCueStep,
   onAddScene,
+  onMoveSceneStep,
   onRenameScene,
   onToggleScene,
   onDeleteScene,
@@ -104,6 +108,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 }) => {
   const songInputRef = useRef<HTMLInputElement>(null);
   const sfxInputRef = useRef<HTMLInputElement>(null);
+  const cueRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [dragCueId, setDragCueId] = useState<string | null>(null);
   const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
   const [sceneDraft, setSceneDraft] = useState('');
@@ -111,6 +116,12 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
   const standbyCue = cues.find((c) => c.id === standbyCueId) ?? cues[0] ?? null;
   const activeTargetSceneId = standbyCue?.sceneId ?? scenes[0]?.id ?? 'default';
+
+  useEffect(() => {
+    if (!standbyCueId) return;
+    const el = cueRowRefs.current.get(standbyCueId);
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [standbyCueId]);
 
   const getPlaybackForCue = (cueId: string): ActivePlayback | undefined =>
     activePlaybacks.find((p) => p.sourceKind === 'cue' && p.sourceId === cueId);
@@ -211,7 +222,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
       {/* Scrollable Scene + Cue List */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        {scenes.map((scene) => {
+        {scenes.map((scene, sceneIdx) => {
           const sceneCues = cues.filter((c) => c.sceneId === scene.id);
           const isDropTarget = fileDropSceneId === scene.id;
 
@@ -219,7 +230,10 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             <div
               key={scene.id}
               onDragOver={(e) => {
-                if (e.dataTransfer.types.includes('Files')) {
+                if (
+                  dragCueId ||
+                  e.dataTransfer.types.includes('Files')
+                ) {
                   e.preventDefault();
                   setFileDropSceneId(scene.id);
                 }
@@ -233,6 +247,13 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                   e.preventDefault();
                   setFileDropSceneId(null);
                   onDropAudioFilesToCueList(audioFiles, scene.id);
+                  return;
+                }
+                if (dragCueId) {
+                  e.preventDefault();
+                  setFileDropSceneId(null);
+                  onMoveCueToScene(dragCueId, scene.id);
+                  setDragCueId(null);
                 }
               }}
               className={`overflow-hidden rounded-lg border transition ${
@@ -247,6 +268,8 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleScene(scene.id)}
+                    title={scene.collapsed ? 'Mở rộng cảnh' : 'Thu gọn cảnh'}
+                    aria-label={scene.collapsed ? `Mở rộng cảnh ${scene.name}` : `Thu gọn cảnh ${scene.name}`}
                     className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
                   >
                     {scene.collapsed ? (
@@ -279,16 +302,41 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                       className="rounded border border-sky-500 bg-slate-900 px-2 py-0.5 text-xs font-bold text-white outline-none"
                     />
                   ) : (
-                    <span className="truncate text-xs font-bold tracking-wide text-slate-200 uppercase">
+                    <button
+                      type="button"
+                      onClick={() => onToggleScene(scene.id)}
+                      title={scene.collapsed ? 'Bấm để mở rộng cảnh' : 'Bấm để thu gọn cảnh'}
+                      className="truncate text-left text-xs font-bold tracking-wide text-slate-200 uppercase hover:text-white"
+                    >
                       {scene.name}
-                    </span>
+                    </button>
                   )}
                   <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">
                     {sceneCues.length}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={sceneIdx === 0}
+                    onClick={() => onMoveSceneStep(scene.id, -1)}
+                    title="Đưa cảnh lên"
+                    aria-label={`Đưa cảnh ${scene.name} lên`}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sceneIdx === scenes.length - 1}
+                    onClick={() => onMoveSceneStep(scene.id, 1)}
+                    title="Đưa cảnh xuống"
+                    aria-label={`Đưa cảnh ${scene.name} xuống`}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onAddCue(scene.id)}
@@ -337,7 +385,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                       Cảnh trống — Bấm + hoặc thả file audio vào đây
                     </div>
                   ) : (
-                    sceneCues.map((cue) => {
+                    sceneCues.map((cue, cueIdx) => {
                       const isStandby = cue.id === standbyCue?.id;
                       const playback = getPlaybackForCue(cue.id);
                       const isPlaying = Boolean(playback);
@@ -356,6 +404,10 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                       return (
                         <div
                           key={cue.id}
+                          ref={(el) => {
+                            if (el) cueRowRefs.current.set(cue.id, el);
+                            else cueRowRefs.current.delete(cue.id);
+                          }}
                           draggable
                           onDragStart={() => setDragCueId(cue.id)}
                           onDragOver={(e) => {
@@ -366,11 +418,16 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                           onDrop={(e) => {
                             if (dragCueId && dragCueId !== cue.id) {
                               e.preventDefault();
+                              e.stopPropagation();
+                              setFileDropSceneId(null);
                               onMoveCue(dragCueId, cue.id);
                               setDragCueId(null);
                             }
                           }}
-                          onDragEnd={() => setDragCueId(null)}
+                          onDragEnd={() => {
+                            setDragCueId(null);
+                            setFileDropSceneId(null);
+                          }}
                           onClick={() => onSelectStandby(cue.id)}
                           className={`group relative cursor-pointer px-3 py-2.5 transition ${
                             isStandby
@@ -501,17 +558,21 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
                               <button
                                 type="button"
+                                disabled={cueIdx === 0}
                                 onClick={() => onMoveCueStep(cue.id, -1)}
-                                title="Đưa lên"
-                                className="hidden rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-white md:inline-flex"
+                                title="Đưa cue lên trong cảnh"
+                                aria-label={`Đưa cue ${cue.name} lên`}
+                                className="inline-flex rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
                               >
                                 <ChevronUp className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
+                                disabled={cueIdx === sceneCues.length - 1}
                                 onClick={() => onMoveCueStep(cue.id, 1)}
-                                title="Đưa xuống"
-                                className="hidden rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-white md:inline-flex"
+                                title="Đưa cue xuống trong cảnh"
+                                aria-label={`Đưa cue ${cue.name} xuống`}
+                                className="inline-flex rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
                               >
                                 <ChevronDown className="h-3.5 w-3.5" />
                               </button>

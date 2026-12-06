@@ -344,9 +344,10 @@ export const AmbientPadBar: React.FC<AmbientPadBarProps> = ({
             onClick={onToggleCollapse}
             title="Thu gọn thanh Ambient Pads"
             aria-label="Thu gọn Ambient Pads"
-            className="flex h-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-slate-300 transition hover:border-slate-500 hover:text-white"
+            className="flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
           >
             <ChevronDown className="h-4 w-4" />
+            <span>Thu gọn</span>
           </button>
         </div>
       </div>

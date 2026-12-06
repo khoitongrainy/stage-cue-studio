@@ -12,7 +12,12 @@ import { PadEditorModal } from './components/PadEditorModal';
 import { QuickSfxGrid } from './components/QuickSfxGrid';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StandbyGoBanner } from './components/StandbyGoBanner';
-import { createBlankShow, createDemoShow, uid } from './data/defaultShow';
+import {
+  createBlankShow,
+  createDemoShow,
+  normalizeCuesByScene,
+  uid,
+} from './data/defaultShow';
 import { deleteShow, getAllShows, saveAudioFile, saveShow } from './storage/db';
 import {
   exportShowBundle,
@@ -264,19 +269,25 @@ export function App() {
                       c.ambientPreset && c.ambientPreset in SYNTH_TO_STUDIO,
                   ));
 
-              if (!hasOpeningBell && !needsStudioUpgrade) return s;
+              const baseCues = s.cues
+                .filter((c) => c.builtInSfxId !== 'theater-chime')
+                .map((c) =>
+                  needsStudioUpgrade &&
+                  c.ambientPreset &&
+                  c.ambientPreset in SYNTH_TO_STUDIO
+                    ? { ...c, ambientPreset: SYNTH_TO_STUDIO[c.ambientPreset] }
+                    : c,
+                );
+              const normalizedCues = normalizeCuesByScene(s.scenes, baseCues);
+              const needsCueOrderFix = normalizedCues !== baseCues;
+
+              if (!hasOpeningBell && !needsStudioUpgrade && !needsCueOrderFix) {
+                return s;
+              }
 
               const nextShow: Show = {
                 ...s,
-                cues: s.cues
-                  .filter((c) => c.builtInSfxId !== 'theater-chime')
-                  .map((c) =>
-                    needsStudioUpgrade &&
-                    c.ambientPreset &&
-                    c.ambientPreset in SYNTH_TO_STUDIO
-                      ? { ...c, ambientPreset: SYNTH_TO_STUDIO[c.ambientPreset] }
-                      : c,
-                  ),
+                cues: normalizedCues,
                 quickPads: s.quickPads.filter(
                   (p) => p.builtInSfxId !== 'theater-chime',
                 ),
@@ -358,7 +369,12 @@ export function App() {
       setShows((prevShows) => {
         const nextShows = prevShows.map((s) => {
           if (s.id !== activeShowId) return s;
-          const updated = { ...updater(s), updatedAt: Date.now() };
+          const rawUpdated = updater(s);
+          const updated: Show = {
+            ...rawUpdated,
+            cues: normalizeCuesByScene(rawUpdated.scenes, rawUpdated.cues),
+            updatedAt: Date.now(),
+          };
           if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
           saveTimerRef.current = window.setTimeout(() => {
             saveShow(updated).catch((err) =>
@@ -485,6 +501,23 @@ export function App() {
     [activeShow, handleAmbientChange, notify],
   );
 
+  const selectStandbyAndExpand = useCallback(
+    (cue: Cue) => {
+      setStandbyCueId(cue.id);
+      if (!activeShow) return;
+      const ownerScene = activeShow.scenes.find((sc) => sc.id === cue.sceneId);
+      if (ownerScene?.collapsed) {
+        updateActiveShow((s) => ({
+          ...s,
+          scenes: s.scenes.map((sc) =>
+            sc.id === cue.sceneId ? { ...sc, collapsed: false } : sc,
+          ),
+        }));
+      }
+    },
+    [activeShow, updateActiveShow],
+  );
+
   const handleGo = useCallback(async () => {
     if (!activeShow || activeShow.cues.length === 0) return;
     const idx = activeShow.cues.findIndex((c) => c.id === standbyCueId);
@@ -494,24 +527,24 @@ export function App() {
 
     const nextCue = activeShow.cues[currentIdx + 1];
     if (nextCue) {
-      setStandbyCueId(nextCue.id);
+      selectStandbyAndExpand(nextCue);
     }
-  }, [activeShow, runCue, standbyCueId]);
+  }, [activeShow, runCue, selectStandbyAndExpand, standbyCueId]);
 
   const handlePrevStandby = useCallback(() => {
     if (!activeShow || activeShow.cues.length === 0) return;
     const idx = activeShow.cues.findIndex((c) => c.id === standbyCueId);
     const prevIdx = idx <= 0 ? 0 : idx - 1;
-    setStandbyCueId(activeShow.cues[prevIdx].id);
-  }, [activeShow, standbyCueId]);
+    selectStandbyAndExpand(activeShow.cues[prevIdx]);
+  }, [activeShow, selectStandbyAndExpand, standbyCueId]);
 
   const handleNextStandby = useCallback(() => {
     if (!activeShow || activeShow.cues.length === 0) return;
     const idx = activeShow.cues.findIndex((c) => c.id === standbyCueId);
     const nextIdx =
       idx < 0 ? 0 : Math.min(activeShow.cues.length - 1, idx + 1);
-    setStandbyCueId(activeShow.cues[nextIdx].id);
-  }, [activeShow, standbyCueId]);
+    selectStandbyAndExpand(activeShow.cues[nextIdx]);
+  }, [activeShow, selectStandbyAndExpand, standbyCueId]);
 
   const handleFadeAll = useCallback(() => {
     audioEngine.fadeAll(2.0);
@@ -1089,26 +1122,71 @@ export function App() {
             }}
             onMoveCue={(dragId, targetId) => {
               updateActiveShow((s) => {
-                const list = [...s.cues];
+                const list = [...normalizeCuesByScene(s.scenes, s.cues)];
                 const fromIdx = list.findIndex((c) => c.id === dragId);
                 const toIdx = list.findIndex((c) => c.id === targetId);
-                if (fromIdx < 0 || toIdx < 0) return s;
-                const targetSceneId = s.cues[toIdx].sceneId;
+                if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return s;
+                const targetSceneId = list[toIdx].sceneId;
                 const [removed] = list.splice(fromIdx, 1);
                 list.splice(toIdx, 0, { ...removed, sceneId: targetSceneId });
-                return { ...s, cues: list };
+                return {
+                  ...s,
+                  scenes: s.scenes.map((sc) =>
+                    sc.id === targetSceneId ? { ...sc, collapsed: false } : sc,
+                  ),
+                  cues: list,
+                };
+              });
+            }}
+            onMoveCueToScene={(dragId, sceneId) => {
+              updateActiveShow((s) => {
+                const target = s.cues.find((c) => c.id === dragId);
+                if (!target || target.sceneId === sceneId) return s;
+                const remaining = s.cues.filter((c) => c.id !== dragId);
+                return {
+                  ...s,
+                  scenes: s.scenes.map((sc) =>
+                    sc.id === sceneId ? { ...sc, collapsed: false } : sc,
+                  ),
+                  cues: [...remaining, { ...target, sceneId }],
+                };
               });
             }}
             onMoveCueStep={(cueId, dir) => {
               updateActiveShow((s) => {
-                const list = [...s.cues];
-                const idx = list.findIndex((c) => c.id === cueId);
+                const targetCue = s.cues.find((c) => c.id === cueId);
+                if (!targetCue) return s;
+                const sceneCues = s.cues.filter(
+                  (c) => c.sceneId === targetCue.sceneId,
+                );
+                const localIdx = sceneCues.findIndex((c) => c.id === cueId);
+                const swapIdx = localIdx + dir;
+                if (localIdx < 0 || swapIdx < 0 || swapIdx >= sceneCues.length) {
+                  return s;
+                }
+                const reorderedSceneCues = [...sceneCues];
+                const [moved] = reorderedSceneCues.splice(localIdx, 1);
+                reorderedSceneCues.splice(swapIdx, 0, moved);
+                let cursor = 0;
+                const nextCues = s.cues.map((c) =>
+                  c.sceneId === targetCue.sceneId
+                    ? reorderedSceneCues[cursor++]
+                    : c,
+                );
+                return { ...s, cues: nextCues };
+              });
+            }}
+            onMoveSceneStep={(sceneId, dir) => {
+              updateActiveShow((s) => {
+                const idx = s.scenes.findIndex((sc) => sc.id === sceneId);
                 const target = idx + dir;
-                if (idx < 0 || target < 0 || target >= list.length) return s;
-                const targetSceneId = s.cues[target].sceneId;
-                const [removed] = list.splice(idx, 1);
-                list.splice(target, 0, { ...removed, sceneId: targetSceneId });
-                return { ...s, cues: list };
+                if (idx < 0 || target < 0 || target >= s.scenes.length) {
+                  return s;
+                }
+                const nextScenes = [...s.scenes];
+                const [moved] = nextScenes.splice(idx, 1);
+                nextScenes.splice(target, 0, moved);
+                return { ...s, scenes: nextScenes };
               });
             }}
             onAddScene={() => {

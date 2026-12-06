@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { uid } from '../data/defaultShow';
+import { normalizeCuesByScene, uid } from '../data/defaultShow';
 import { AudioFileMeta, Show } from '../types/show';
 import { getAudioFile, saveAudioFile, saveShow } from './db';
 
@@ -286,7 +286,7 @@ export async function importShowBundle(file: File): Promise<Show> {
     name: importedShow.name?.trim() || fallbackName || 'Vở Diễn',
     updatedAt: Date.now(),
     scenes: remappedScenes,
-    cues: remappedCues,
+    cues: normalizeCuesByScene(remappedScenes, remappedCues),
     quickPads: remappedPads,
     customPadPacks: remappedCustomPadPacks,
   };

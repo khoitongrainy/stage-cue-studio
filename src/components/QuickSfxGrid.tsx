@@ -142,13 +142,14 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
               onClick={onToggleCollapse}
               title={isCollapsed ? 'Mở rộng Quick SFX Pads' : 'Thu gọn Quick SFX Pads'}
               aria-label={isCollapsed ? 'Mở rộng Quick SFX Pads' : 'Thu gọn Quick SFX Pads'}
-              className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-300 transition hover:border-slate-500 hover:text-white"
+              className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
             >
               {isCollapsed ? (
                 <ChevronDown className="h-3.5 w-3.5" />
               ) : (
                 <ChevronUp className="h-3.5 w-3.5" />
               )}
+              <span>{isCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
             </button>
           )}
 

@@ -1,7 +1,45 @@
-import { QuickPad, Show } from '../types/show';
+import { Cue, QuickPad, Scene, Show } from '../types/show';
 
 export function uid(prefix = 'id'): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}-${Date.now().toString(36)}`;
+}
+
+/**
+ * Group cues strictly in `scenes` order while preserving relative order
+ * within each scene. Any cue pointing to a missing sceneId is reassigned to
+ * the first scene so it is never hidden/orphaned.
+ */
+export function normalizeCuesByScene(scenes: Scene[], cues: Cue[]): Cue[] {
+  if (scenes.length === 0 || cues.length === 0) return cues;
+
+  const validSceneIds = new Set(scenes.map((sc) => sc.id));
+  const fallbackSceneId = scenes[0].id;
+  const buckets = new Map<string, Cue[]>();
+  for (const sc of scenes) {
+    buckets.set(sc.id, []);
+  }
+
+  for (const cue of cues) {
+    const targetSceneId = validSceneIds.has(cue.sceneId)
+      ? cue.sceneId
+      : fallbackSceneId;
+    const normalizedCue =
+      cue.sceneId === targetSceneId ? cue : { ...cue, sceneId: targetSceneId };
+    buckets.get(targetSceneId)!.push(normalizedCue);
+  }
+
+  const ordered: Cue[] = [];
+  for (const sc of scenes) {
+    ordered.push(...(buckets.get(sc.id) ?? []));
+  }
+
+  if (
+    ordered.length === cues.length &&
+    ordered.every((c, i) => c === cues[i])
+  ) {
+    return cues;
+  }
+  return ordered;
 }
 
 export function createDefaultQuickPads(): QuickPad[] {
