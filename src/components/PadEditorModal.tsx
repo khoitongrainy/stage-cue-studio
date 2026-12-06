@@ -259,7 +259,8 @@ export const PadEditorModal: React.FC<PadEditorModalProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              disabled={draft.label.trim().length === 0}
+              className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Lưu Pad
             </button>

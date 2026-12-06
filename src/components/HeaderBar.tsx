@@ -87,16 +87,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   };
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-[#101520] px-3 py-2 shadow-lg">
+    <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-[#101520] px-3 py-1.5 shadow-lg">
       {/* Brand + Show Selector */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 shadow-md shadow-emerald-500/20">
             <Waves className="h-4 w-4" />
           </div>
           <div className="leading-tight">
             <div className="text-xs font-bold tracking-wide text-white sm:text-sm">
-              STAGECUE <span className="text-emerald-400">STUDIO</span>
+              STAGECUE <span className="hidden text-emerald-400 xl:inline">STUDIO</span>
             </div>
             <div className="hidden text-[11px] text-slate-400 xl:block">
               Musical Theater Soundboard &amp; Pads
@@ -104,10 +104,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </div>
         </div>
 
-        <div className="hidden h-5 w-px bg-slate-800 sm:block" />
+        <div className="hidden h-5 w-px bg-slate-800 xl:block" />
 
         {/* Show Switcher */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           {editingName ? (
             <input
               type="text"
@@ -125,7 +125,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <select
               value={activeShow.id}
               onChange={(e) => onSelectShow(e.target.value)}
-              className="max-w-[165px] rounded-md border border-slate-700 bg-[#171F2E] px-2 py-1 text-xs font-medium text-slate-100 outline-none transition hover:border-slate-500 focus:border-emerald-500 sm:max-w-[210px] sm:text-sm"
+              className="max-w-[125px] rounded-md border border-slate-700 bg-[#171F2E] px-2 py-1 text-xs font-medium text-slate-100 outline-none transition hover:border-slate-500 focus:border-emerald-500 xl:max-w-[210px] xl:text-sm"
               aria-label="Chọn Vở Kịch"
             >
               {shows.map((s) => (
@@ -155,7 +155,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
           >
             <FolderPlus className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Vở mới</span>
+            <span className="hidden xl:inline">Vở mới</span>
           </button>
 
           {shows.length > 1 && (
@@ -279,21 +279,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <HelpCircle className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-1.5 pl-1">
+        <div className="flex items-center gap-1.5 pl-0.5">
           <button
             type="button"
             onClick={onFadeAll}
             title="Giảm âm lượng toàn bộ về 0 trong 2 giây (Phím Esc)"
-            className="rounded-md border border-amber-500/60 bg-amber-500/15 px-3 py-1.5 text-xs font-bold tracking-wider text-amber-300 transition hover:bg-amber-500/30 active:scale-95"
+            className="min-h-[36px] rounded-md border border-amber-500/60 bg-amber-500/15 px-2.5 py-1.5 text-xs font-bold tracking-wider text-amber-300 transition hover:bg-amber-500/30 active:scale-95"
           >
-            FADE ALL <span className="ml-1 hidden opacity-70 sm:inline">[Esc]</span>
+            FADE ALL <span className="ml-1 hidden opacity-70 xl:inline">[Esc]</span>
           </button>
 
           <button
             type="button"
             onClick={onHardStopAll}
             title="Dừng khẩn cấp ngay lập tức (Shift + Esc)"
-            className="flex items-center gap-1.5 rounded-md border border-rose-500 bg-rose-600 px-3 py-1.5 text-xs font-bold tracking-wider text-white shadow-md shadow-rose-600/30 transition hover:bg-rose-500 active:scale-95"
+            className="flex min-h-[36px] items-center gap-1.5 rounded-md border border-rose-500 bg-rose-600 px-3 py-1.5 text-xs font-bold tracking-wider text-white shadow-md shadow-rose-600/30 transition hover:bg-rose-500 active:scale-95"
           >
             <AlertOctagon className="h-3.5 w-3.5" />
             <span>PANIC</span>

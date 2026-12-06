@@ -52,17 +52,17 @@ export const StandbyGoBanner: React.FC<StandbyGoBannerProps> = ({
             type="button"
             onClick={onPrevStandby}
             title="Cue trước (↑)"
-            className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-300 hover:border-slate-500 hover:text-white"
+            className="flex min-h-[28px] min-w-[32px] items-center justify-center rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-300 hover:border-slate-500 hover:text-white"
           >
-            <ChevronUp className="h-3.5 w-3.5" />
+            <ChevronUp className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onNextStandby}
             title="Cue kế tiếp (↓)"
-            className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-300 hover:border-slate-500 hover:text-white"
+            className="flex min-h-[28px] min-w-[32px] items-center justify-center rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-300 hover:border-slate-500 hover:text-white"
           >
-            <ChevronDown className="h-3.5 w-3.5" />
+            <ChevronDown className="h-4 w-4" />
           </button>
         </div>
 

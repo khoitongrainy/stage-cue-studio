@@ -106,7 +106,8 @@ export const NewShowModal: React.FC<NewShowModalProps> = ({
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-emerald-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+            disabled={name.trim().length === 0}
+            className="rounded-lg bg-emerald-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Tạo Vở Kịch
           </button>

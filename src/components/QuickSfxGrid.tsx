@@ -109,7 +109,7 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
             className="flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-500/25"
           >
             <Upload className="h-3 w-3" />
-            <span>+ Nạp File SFX</span>
+            <span>Nạp File SFX</span>
           </button>
           <input
             ref={uploadInputRef}
@@ -133,7 +133,7 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
             className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-amber-500/50 hover:text-amber-300"
           >
             <Plus className="h-3 w-3" />
-            <span>+ Thêm Pad</span>
+            <span>Thêm Pad</span>
           </button>
 
           {!isMaximized && (
@@ -210,13 +210,7 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
                     onDropAudioFileToPad(file, pad.id);
                   }
                 }}
-                onClick={() => onTriggerPad(pad)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') onTriggerPad(pad);
-                }}
-                className={`group relative flex min-h-[78px] cursor-pointer select-none flex-col justify-between rounded-xl border p-2.5 transition-all active:scale-95 ${
+                className={`group relative min-h-[78px] rounded-xl border transition-all ${
                   isOver
                     ? 'border-emerald-400 bg-emerald-500/20'
                     : isPlaying
@@ -224,33 +218,22 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
                       : theme.idle
                 }`}
               >
-                <div className="flex items-start justify-between gap-1">
-                  {pad.hotkey ? (
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${theme.badge}`}
-                    >
-                      {pad.hotkey}
-                    </span>
-                  ) : (
-                    <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">
-                      SFX
-                    </span>
-                  )}
-
-                  <div className="flex items-center gap-1">
-                    {isPlaying && onStopPad && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onStopPad(pad.id, pad.fadeOutSec || 0.3);
-                        }}
-                        title={`Dừng "${pad.label}"`}
-                        aria-label={`Stop ${pad.label}`}
-                        className="rounded border border-rose-500/70 bg-rose-500/25 p-1 text-rose-200 transition hover:bg-rose-500/45"
+                <button
+                  type="button"
+                  onClick={() => onTriggerPad(pad)}
+                  className="flex h-full w-full flex-col justify-between rounded-xl p-2.5 text-left active:scale-95"
+                >
+                  <div className="flex items-center gap-1 pr-10">
+                    {pad.hotkey ? (
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${theme.badge}`}
                       >
-                        <Square className="h-2.5 w-2.5 fill-current" />
-                      </button>
+                        {pad.hotkey}
+                      </span>
+                    ) : (
+                      <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">
+                        SFX
+                      </span>
                     )}
                     {pad.loop && (
                       <Repeat
@@ -259,29 +242,41 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
                         }`}
                       />
                     )}
+                  </div>
+
+                  <div className="mt-1.5">
+                    <div className="line-clamp-2 text-xs font-bold leading-tight text-slate-100">
+                      {pad.label}
+                    </div>
+                    {pad.audioFileName && (
+                      <div className="mt-0.5 truncate text-[10px] text-slate-400">
+                        {pad.audioFileName}
+                      </div>
+                    )}
+                  </div>
+                </button>
+
+                <div className="absolute right-1.5 top-1.5 z-10 flex items-center gap-1">
+                  {isPlaying && onStopPad && (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditPad(pad);
-                      }}
-                      title="Chỉnh sửa Pad"
-                      className="rounded p-1 text-slate-500 opacity-75 transition hover:bg-slate-800 hover:text-white group-hover:opacity-100"
+                      onClick={() => onStopPad(pad.id, pad.fadeOutSec || 0.3)}
+                      title={`Dừng "${pad.label}"`}
+                      aria-label={`Stop ${pad.label}`}
+                      className="flex min-h-[28px] min-w-[28px] items-center justify-center rounded border border-rose-500/70 bg-rose-500/25 p-1 text-rose-200 transition hover:bg-rose-500/45"
                     >
-                      <Pencil className="h-3 w-3" />
+                      <Square className="h-3 w-3 fill-current" />
                     </button>
-                  </div>
-                </div>
-
-                <div className="mt-1.5">
-                  <div className="line-clamp-2 text-xs font-bold leading-tight text-slate-100">
-                    {pad.label}
-                  </div>
-                  {pad.audioFileName && (
-                    <div className="mt-0.5 truncate text-[10px] text-slate-400">
-                      {pad.audioFileName}
-                    </div>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => onEditPad(pad)}
+                    title="Chỉnh sửa Pad"
+                    aria-label="Chỉnh sửa Pad"
+                    className="flex min-h-[28px] min-w-[28px] items-center justify-center rounded p-1 text-slate-400 opacity-80 transition hover:bg-slate-800 hover:text-white group-hover:opacity-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             );

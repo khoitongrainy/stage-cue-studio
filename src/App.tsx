@@ -43,7 +43,7 @@ interface LayoutState {
 
 const DEFAULT_LAYOUT: LayoutState = {
   leftWidthPct: 42,
-  mixerFaderHeight: 108,
+  mixerFaderHeight: 92,
   collapsedPads: false,
   collapsedMixer: false,
   collapsedAmbient: false,
@@ -56,7 +56,7 @@ function loadLayoutState(): LayoutState {
     const parsed = JSON.parse(raw) as Partial<LayoutState>;
     const pct = typeof parsed.leftWidthPct === 'number' ? parsed.leftWidthPct : 42;
     const mixerH =
-      typeof parsed.mixerFaderHeight === 'number' ? parsed.mixerFaderHeight : 108;
+      typeof parsed.mixerFaderHeight === 'number' ? parsed.mixerFaderHeight : 92;
     return {
       leftWidthPct: Math.max(25, Math.min(75, pct)),
       mixerFaderHeight: Math.max(68, Math.min(260, mixerH)),
@@ -887,7 +887,7 @@ export function App() {
         {/* Left Column: Standby/GO + Quick SFX Pads + 4-Channel Mixer */}
         {maximizedPanel !== 'cues' && (
           <div
-            className={`flex w-full shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-hidden ${
+            className={`flex w-full shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto ${
               maximizedPanel === 'pads' ? 'lg:flex-1' : 'lg:w-[var(--left-w)]'
             }`}
           >
@@ -904,7 +904,7 @@ export function App() {
               isCollapsed={layout.collapsedPads}
               isMaximized={maximizedPanel === 'pads'}
               className={
-                !layout.collapsedPads ? 'lg:min-h-[120px] lg:flex-1' : 'shrink-0'
+                !layout.collapsedPads ? 'min-h-[260px] lg:flex-1' : 'shrink-0'
               }
               onToggleCollapse={() =>
                 setLayout((prev) => ({
@@ -974,7 +974,7 @@ export function App() {
                       });
                     }}
                     onDoubleClick={() =>
-                      setLayout((prev) => ({ ...prev, mixerFaderHeight: 108 }))
+                      setLayout((prev) => ({ ...prev, mixerFaderHeight: 92 }))
                     }
                     className="group -my-1.5 flex h-3 shrink-0 cursor-row-resize touch-none items-center justify-center"
                   >

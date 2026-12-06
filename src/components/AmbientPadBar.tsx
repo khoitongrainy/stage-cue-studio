@@ -311,7 +311,7 @@ export const AmbientPadBar: React.FC<AmbientPadBarProps> = ({
                   key={key}
                   type="button"
                   onClick={() => handleKeyClick(key)}
-                  className={`relative flex h-9 min-w-0 items-center justify-center rounded-lg border px-1.5 font-mono text-xs font-bold transition-all active:scale-95 sm:min-w-[36px] sm:text-sm ${
+                  className={`relative flex h-10 min-w-0 items-center justify-center rounded-lg border px-1.5 font-mono text-xs font-bold transition-all active:scale-95 sm:min-w-[36px] sm:text-sm ${
                     isActive
                       ? 'border-violet-400 bg-violet-600 text-white shadow-[0_0_16px_rgba(139,92,246,0.6)] ring-2 ring-violet-400/50'
                       : isSharp

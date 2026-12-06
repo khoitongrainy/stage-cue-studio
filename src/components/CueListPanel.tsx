@@ -130,7 +130,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             className="flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>+ Thêm Bài Hát</span>
+            <span>Thêm Bài Hát</span>
           </button>
           <input
             ref={songInputRef}
@@ -154,7 +154,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             className="flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
           >
             <Zap className="h-3.5 w-3.5" />
-            <span>+ Thêm SFX</span>
+            <span>Thêm SFX</span>
           </button>
           <input
             ref={sfxInputRef}
@@ -177,7 +177,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
           >
             <FolderPlus className="h-3.5 w-3.5 text-sky-400" />
-            <span>+ Cảnh</span>
+            <span>Thêm Cảnh</span>
           </button>
 
           <button
@@ -186,13 +186,13 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5 text-emerald-400" />
-            <span>+ Cue thủ công</span>
+            <span>Cue thủ công</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleMaximize}
-            title={isMaximized ? 'Thu nhỏ về 2 cột' : 'Phóng to Cue List'}
+            title={isMaximized ? 'Thu nhỏ Cue List' : 'Phóng to Cue List'}
             aria-label={isMaximized ? 'Thu nhỏ Cue List' : 'Phóng to Cue List'}
             className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
               isMaximized
