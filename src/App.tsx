@@ -35,6 +35,7 @@ const LAYOUT_STORAGE_KEY = 'stagecue-layout-v1';
 
 interface LayoutState {
   leftWidthPct: number;
+  mixerFaderHeight: number;
   collapsedPads: boolean;
   collapsedMixer: boolean;
   collapsedAmbient: boolean;
@@ -42,6 +43,7 @@ interface LayoutState {
 
 const DEFAULT_LAYOUT: LayoutState = {
   leftWidthPct: 42,
+  mixerFaderHeight: 108,
   collapsedPads: false,
   collapsedMixer: false,
   collapsedAmbient: false,
@@ -53,8 +55,11 @@ function loadLayoutState(): LayoutState {
     if (!raw) return DEFAULT_LAYOUT;
     const parsed = JSON.parse(raw) as Partial<LayoutState>;
     const pct = typeof parsed.leftWidthPct === 'number' ? parsed.leftWidthPct : 42;
+    const mixerH =
+      typeof parsed.mixerFaderHeight === 'number' ? parsed.mixerFaderHeight : 108;
     return {
       leftWidthPct: Math.max(25, Math.min(75, pct)),
+      mixerFaderHeight: Math.max(68, Math.min(260, mixerH)),
       collapsedPads: Boolean(parsed.collapsedPads),
       collapsedMixer: Boolean(parsed.collapsedMixer),
       collapsedAmbient: Boolean(parsed.collapsedAmbient),
@@ -107,6 +112,10 @@ export function App() {
   const [layout, setLayout] = useState<LayoutState>(loadLayoutState);
   const [maximizedPanel, setMaximizedPanel] = useState<'none' | 'cues' | 'pads'>('none');
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const [mixerDragStart, setMixerDragStart] = useState<{
+    startY: number;
+    startHeight: number;
+  } | null>(null);
 
   const isStandalone =
     typeof window !== 'undefined' &&
@@ -194,6 +203,30 @@ export function App() {
       window.removeEventListener('pointerup', onPointerUp);
     };
   }, [isDraggingSplit]);
+
+  useEffect(() => {
+    if (!mixerDragStart) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      const deltaUp = mixerDragStart.startY - e.clientY;
+      const nextHeight = Math.max(
+        68,
+        Math.min(260, Math.round(mixerDragStart.startHeight + deltaUp)),
+      );
+      setLayout((prev) => ({ ...prev, mixerFaderHeight: nextHeight }));
+    };
+
+    const onPointerUp = () => {
+      setMixerDragStart(null);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [mixerDragStart]);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -848,13 +881,13 @@ export function App() {
         ref={mainRef}
         style={{ '--left-w': `${layout.leftWidthPct}%` } as CSSProperties}
         className={`flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row lg:gap-0 lg:overflow-hidden ${
-          isDraggingSplit ? 'select-none' : ''
+          isDraggingSplit || mixerDragStart ? 'select-none' : ''
         }`}
       >
         {/* Left Column: Standby/GO + Quick SFX Pads + 4-Channel Mixer */}
         {maximizedPanel !== 'cues' && (
           <div
-            className={`flex w-full shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto ${
+            className={`flex w-full shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-hidden ${
               maximizedPanel === 'pads' ? 'lg:flex-1' : 'lg:w-[var(--left-w)]'
             }`}
           >
@@ -870,6 +903,9 @@ export function App() {
               activePlaybacks={activePlaybacks}
               isCollapsed={layout.collapsedPads}
               isMaximized={maximizedPanel === 'pads'}
+              className={
+                !layout.collapsedPads ? 'lg:min-h-[120px] lg:flex-1' : 'shrink-0'
+              }
               onToggleCollapse={() =>
                 setLayout((prev) => ({
                   ...prev,
@@ -923,19 +959,49 @@ export function App() {
             />
 
             {maximizedPanel !== 'pads' && (
-              <MixerPanel
-                config={activeShow.mixerConfig}
-                levels={vuLevels}
-                songsActive={songsActive}
-                sfxActive={sfxActive}
-                padsActive={padsActive}
-                isCollapsed={layout.collapsedMixer}
-                onToggleCollapse={() =>
-                  setLayout((prev) => ({
-                    ...prev,
-                    collapsedMixer: !prev.collapsedMixer,
-                  }))
-                }
+              <>
+                {!layout.collapsedMixer && (
+                  <div
+                    role="separator"
+                    aria-orientation="horizontal"
+                    aria-label="Kéo lên/xuống để thay đổi chiều cao Stage Mixer (nhấp đúp để đặt lại)"
+                    title="Kéo lên/xuống để chỉnh độ cao Stage Mixer • Nhấp đúp để đặt lại"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setMixerDragStart({
+                        startY: e.clientY,
+                        startHeight: layout.mixerFaderHeight,
+                      });
+                    }}
+                    onDoubleClick={() =>
+                      setLayout((prev) => ({ ...prev, mixerFaderHeight: 108 }))
+                    }
+                    className="group -my-1.5 flex h-3 shrink-0 cursor-row-resize touch-none items-center justify-center"
+                  >
+                    <div
+                      className={`h-1 w-16 rounded-full transition-colors ${
+                        mixerDragStart
+                          ? 'bg-emerald-400'
+                          : 'bg-slate-800 group-hover:bg-emerald-400/70'
+                      }`}
+                    />
+                  </div>
+                )}
+
+                <MixerPanel
+                  config={activeShow.mixerConfig}
+                  levels={vuLevels}
+                  songsActive={songsActive}
+                  sfxActive={sfxActive}
+                  padsActive={padsActive}
+                  isCollapsed={layout.collapsedMixer}
+                  faderHeight={layout.mixerFaderHeight}
+                  onToggleCollapse={() =>
+                    setLayout((prev) => ({
+                      ...prev,
+                      collapsedMixer: !prev.collapsedMixer,
+                    }))
+                  }
                 onStopSongs={() => {
                   audioEngine.stopBus('songs', 0.6);
                   notify('Đã dừng tất cả Bài hát (SONGS)');
@@ -945,9 +1011,10 @@ export function App() {
                   notify('Đã dừng tất cả hiệu ứng (SFX)');
                 }}
                 onStopPads={handleStopAmbientPad}
-                onStopMaster={handleFadeAll}
-                onChange={handleMixerChange}
-              />
+                  onStopMaster={handleFadeAll}
+                  onChange={handleMixerChange}
+                />
+              </>
             )}
           </div>
         )}

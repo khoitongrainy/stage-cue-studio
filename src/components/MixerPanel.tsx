@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -16,6 +16,7 @@ interface MixerPanelProps {
   sfxActive: boolean;
   padsActive: boolean;
   isCollapsed: boolean;
+  faderHeight?: number;
   onToggleCollapse: () => void;
   onStopSongs: () => void;
   onStopSfx: () => void;
@@ -23,6 +24,114 @@ interface MixerPanelProps {
   onStopMaster: () => void;
   onChange: (next: MixerConfig) => void;
 }
+
+interface VerticalFaderProps {
+  label: string;
+  barClass: string;
+  value: number;
+  heightPx: number;
+  onChange: (val: number) => void;
+}
+
+const VerticalFader: React.FC<VerticalFaderProps> = ({
+  label,
+  barClass,
+  value,
+  heightPx,
+  onChange,
+}) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const updateFromClientY = (clientY: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    const ratio = 1 - (clientY - rect.top) / rect.height;
+    const clamped = Math.max(0, Math.min(1, Math.round(ratio * 100) / 100));
+    onChange(clamped);
+  };
+
+  const pct = Math.round(value * 100);
+
+  return (
+    <div
+      ref={trackRef}
+      role="slider"
+      tabIndex={0}
+      aria-label={`${label} Volume`}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      style={{ height: `${heightPx}px` }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragging(true);
+        updateFromClientY(e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (!dragging) return;
+        updateFromClientY(e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (dragging) {
+          setDragging(false);
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+        }
+      }}
+      onPointerCancel={() => setDragging(false)}
+      onKeyDown={(e) => {
+        let delta = 0;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') delta = 0.02;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') delta = -0.02;
+        if (e.key === 'PageUp') delta = 0.1;
+        if (e.key === 'PageDown') delta = -0.1;
+        if (delta !== 0) {
+          e.preventDefault();
+          onChange(Math.max(0, Math.min(1, Math.round((value + delta) * 100) / 100)));
+        }
+      }}
+      className="relative flex w-7 cursor-ns-resize touch-none select-none items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+    >
+      {/* Fader Rail */}
+      <div className="relative h-full w-2 overflow-hidden rounded-full bg-slate-950 ring-1 ring-slate-700/80">
+        <div
+          className={`absolute bottom-0 left-0 right-0 rounded-full opacity-80 ${barClass}`}
+          style={{ height: `${pct}%` }}
+        />
+      </div>
+
+      {/* Subtle Center & Quarter Tick Marks */}
+      <div className="pointer-events-none absolute inset-y-1 left-0.5 flex flex-col justify-between opacity-35">
+        <span className="h-px w-1.5 bg-slate-400" />
+        <span className="h-px w-1 bg-slate-500" />
+        <span className="h-px w-1.5 bg-slate-400" />
+        <span className="h-px w-1 bg-slate-500" />
+        <span className="h-px w-1.5 bg-slate-400" />
+      </div>
+
+      {/* Console Fader Cap */}
+      <div
+        className={`pointer-events-none absolute left-0.5 right-0.5 h-3.5 rounded border shadow-md transition-transform ${
+          dragging
+            ? 'scale-105 border-white bg-white'
+            : 'border-slate-900 bg-slate-200'
+        }`}
+        style={{
+          bottom: `calc(${pct}% - ${(pct / 100) * 14}px)`,
+        }}
+      >
+        <div className="mx-1 mt-[5px] h-0.5 rounded-full bg-slate-700" />
+      </div>
+    </div>
+  );
+};
 
 interface ChannelRowProps {
   label: string;
@@ -32,6 +141,7 @@ interface ChannelRowProps {
   muted: boolean;
   active: boolean;
   level: number;
+  faderHeight: number;
   onVolume: (val: number) => void;
   onToggleMute: () => void;
   onStop: () => void;
@@ -45,6 +155,7 @@ const ChannelStrip: React.FC<ChannelRowProps> = ({
   muted,
   active,
   level,
+  faderHeight,
   onVolume,
   onToggleMute,
   onStop,
@@ -53,26 +164,26 @@ const ChannelStrip: React.FC<ChannelRowProps> = ({
   const meterPct = Math.min(100, Math.round(level * 100));
 
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-slate-800 bg-[#111723] px-2 py-2.5">
+    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-800 bg-[#111723] px-2 py-2">
       <div className={`text-[11px] font-bold tracking-wider ${accentClass}`}>
         {label}
       </div>
 
       {/* Fader + VU Meter side-by-side */}
-      <div className="flex items-center gap-2">
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
+      <div className="flex items-center gap-2 py-0.5">
+        <VerticalFader
+          label={label}
+          barClass={barClass}
           value={volume}
-          onChange={(e) => onVolume(parseFloat(e.target.value))}
-          className="vertical-fader"
-          aria-label={`${label} Volume`}
+          heightPx={faderHeight}
+          onChange={onVolume}
         />
 
         {/* VU Meter Bar */}
-        <div className="relative h-[126px] w-2.5 overflow-hidden rounded-full bg-slate-900 ring-1 ring-slate-800">
+        <div
+          style={{ height: `${faderHeight}px` }}
+          className="relative w-2.5 overflow-hidden rounded-full bg-slate-900 ring-1 ring-slate-800"
+        >
           <div
             className={`absolute bottom-0 left-0 right-0 rounded-full transition-all duration-75 ${
               meterPct > 85 ? 'bg-rose-500' : barClass
@@ -123,6 +234,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
   sfxActive,
   padsActive,
   isCollapsed,
+  faderHeight = 108,
   onToggleCollapse,
   onStopSongs,
   onStopSfx,
@@ -133,7 +245,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
   const masterActive = songsActive || sfxActive || padsActive;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#121722] p-3.5 shadow-lg">
+    <div className="flex shrink-0 flex-col gap-2.5 rounded-xl border border-slate-800/90 bg-[#121722] p-3 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sliders className="h-4 w-4 text-emerald-400" />
@@ -208,6 +320,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
           muted={config.songsMuted}
           active={songsActive}
           level={levels.songs}
+          faderHeight={faderHeight}
           onVolume={(v) => onChange({ ...config, songsVolume: v })}
           onToggleMute={() => onChange({ ...config, songsMuted: !config.songsMuted })}
           onStop={onStopSongs}
@@ -220,6 +333,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
           muted={config.sfxMuted}
           active={sfxActive}
           level={levels.sfx}
+          faderHeight={faderHeight}
           onVolume={(v) => onChange({ ...config, sfxVolume: v })}
           onToggleMute={() => onChange({ ...config, sfxMuted: !config.sfxMuted })}
           onStop={onStopSfx}
@@ -232,6 +346,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
           muted={config.padsMuted}
           active={padsActive}
           level={levels.pads}
+          faderHeight={faderHeight}
           onVolume={(v) => onChange({ ...config, padsVolume: v })}
           onToggleMute={() => onChange({ ...config, padsMuted: !config.padsMuted })}
           onStop={onStopPads}
@@ -244,6 +359,7 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
           muted={config.masterMuted}
           active={masterActive}
           level={levels.master}
+          faderHeight={faderHeight}
           onVolume={(v) => onChange({ ...config, masterVolume: v })}
           onToggleMute={() =>
             onChange({ ...config, masterMuted: !config.masterMuted })

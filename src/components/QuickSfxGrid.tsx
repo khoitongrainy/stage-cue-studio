@@ -18,6 +18,7 @@ interface QuickSfxGridProps {
   activePlaybacks: ActivePlayback[];
   isCollapsed: boolean;
   isMaximized: boolean;
+  className?: string;
   onToggleCollapse: () => void;
   onToggleMaximize: () => void;
   onTriggerPad: (pad: QuickPad) => void;
@@ -75,6 +76,7 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
   activePlaybacks,
   isCollapsed,
   isMaximized,
+  className = '',
   onToggleCollapse,
   onToggleMaximize,
   onTriggerPad,
@@ -88,7 +90,9 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#121722] p-3.5 shadow-lg">
+    <div
+      className={`flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#121722] p-3.5 shadow-lg ${className}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Zap className="h-4 w-4 text-amber-400" />
@@ -175,7 +179,7 @@ export const QuickSfxGrid: React.FC<QuickSfxGridProps> = ({
         </div>
       ) : (
         <div
-          className={`grid gap-2 ${
+          className={`grid min-h-0 flex-1 content-start gap-2 overflow-y-auto pr-0.5 ${
             isMaximized
               ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'
               : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4'
